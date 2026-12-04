@@ -1,0 +1,27 @@
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Sistema / Office ---
+.DS_Store
+Thumbs.db
+~$*
+
+# --- Datos experimentales del laboratorio: NO publicar ---
+campana/
+campana_demo/
+campana_demo_v1/
+
+# --- Resultados pesados o regenerables (se reproducen con los scripts) ---
+resultados/bo_anterior_*/
+resultados/**/corridas/
+resultados/**/oraculos/
+resultados/**/ensayos.csv
+resultados/**/gp_por_lote.csv
+resultados/indicadores_ortner*_curvas.csv
+resultados/predicciones_cv_agrupada.csv
+resultados/tabla_ortner_detalle.csv
+resultados/modelo_final.joblib

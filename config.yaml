@@ -1,0 +1,201 @@
+# Configuración del laboratorio virtual (GP) para la síntesis solvotermal de LFP.
+# Todos los módulos leen este archivo: cambia aquí rangos, transformaciones o semillas.
+
+datos:
+  archivo: datos/Plantilla_literatura_LFP.xlsx
+  hoja: Extraccion
+  fila_encabezado: 2          # fila con los nombres de columna
+  fila_inicio_datos: 5
+  columna_grupo: Referencia   # define los "grupos" de la validación agrupada
+  salida: Q descarga (1er ciclo)
+  columna_crate: C-rate
+  # Corrección aproximada para llevar filas medidas a 0.2C a su equivalente a 0.1C
+  correccion_crate:
+    activa: true
+    umbral: 0.15              # C-rate por encima de este valor se corrige
+    suma_mAh_g: 5.0
+
+# Variables de entrada (X). Los rangos son FIJOS (no se recalculan con los datos)
+# para que la normalización no cambie al agregar filas.
+# transformacion: "log10" o "ninguna". Los rangos van en unidades originales.
+variables:
+  - nombre: t síntesis
+    alias: t_h
+    unidad: h
+    transformacion: log10
+    min: 0.0167      # 1 min
+    max: 24
+  - nombre: Fracción agua
+    alias: agua
+    unidad: v/v
+    transformacion: ninguna
+    min: 0
+    max: 1
+  - nombre: Li:Fe
+    alias: Li_Fe
+    unidad: mol/mol
+    transformacion: ninguna
+    min: 1
+    max: 3.2
+  - nombre: P:Fe
+    alias: P_Fe
+    unidad: mol/mol
+    transformacion: ninguna
+    min: 1
+    max: 1.5
+  - nombre: '[Li]'
+    alias: Li_M
+    unidad: mol/L
+    transformacion: log10
+    min: 0.05
+    max: 3.0
+
+laboratorio:
+  q_min: 0
+  q_max: 170                  # capacidad teórica del LFP
+  restricciones:
+    - variable: Li:Fe
+      maximo: 3.1
+      motivo: "Fe3O4 por pH alto (Huang 2014, S5-S6)"
+      accion: aviso           # "aviso" o "penalizar"
+      valor_penalizado: 70    # mAh/g, solo si accion = penalizar
+  # Aviso de extrapolación: si la desviación posterior de la función latente
+  # supera esta fracción de la desviación a priori, el punto está lejos de los datos.
+  umbral_extrapolacion: 0.8
+  # Ruido experimental del laboratorio virtual (DE en mAh/g). null = el ruido aprendido por
+  # el GP (~11 mAh/g), que mezcla diferencias entre artículos: NO es la reproducibilidad de
+  # un laboratorio. Para el BO se usa bo.oraculo.sigmas_mAh_g.
+  sigma_ruido_mAh_g: null
+
+validacion:
+  n_folds: 5
+  repeticiones: 20
+  falla_grave_mAh_g: 30       # error absoluto que cuenta como falla grave
+  semilla: 2026
+
+ajuste:
+  reinicios_optimizador: 5
+  semilla: 0
+
+modelo:
+  # Kernel del laboratorio virtual. Elegido con los tres indicadores de Ortner
+  # (modelo/indicadores_ortner.py), priorizando la tasa de aprendizaje: los cuatro kernels
+  # isotrópicos empataron y se tomó el más estándar en BO.
+  # Si se deja vacío, se usa el que elige la regla automática de seleccion_kernel.py.
+  kernel: "Matérn 3/2 iso"
+  criterio: "Tasa de aprendizaje (Ortner 2023), con ruido; empate entre iso -> estándar en BO"
+
+# ----------------------------------------------------------------------------------------
+# Optimización bayesiana (BO) sobre el laboratorio virtual
+# ----------------------------------------------------------------------------------------
+bo:
+  # Dominio del BO = lo que se puede hacer en el laboratorio propio. Debe quedar DENTRO del
+  # dominio del GP-lab (sección "variables"). La transformación (log10 o ninguna) se toma de
+  # "variables". "paso" = resolución práctica: cada propuesta se redondea a ese paso.
+  dominio:
+    - {alias: t_h,   min: 8,   max: 24,  paso: 1}      # h
+    - {alias: agua,  min: 0,   max: 1,   paso: 0.05}   # v/v (3 mL en 60 mL)
+    - {alias: Li_Fe, min: 2.4,   max: 3,   paso: 0.1}    # mol/mol
+    - {alias: P_Fe,  min: 1,   max: 1.5, paso: 0.05}   # mol/mol
+    - {alias: Li_M,  min: 0.4, max: 1.2, paso: 0.05}   # mol/L (mín. 0.4: >= 1 g de LFP en 60 mL con
+                                                        #  86 % de rendimiento aun con Li:Fe = 3; máx. 1.2 por costo)
+
+  presupuesto:
+    tam_lote: 4               # 4 autoclaves
+    lotes_iniciales: 2        # diseño Sobol (8 ensayos)
+    lotes_bo: 4               # 4 lotes propuestos por el BO (16 ensayos) -> 24 en total
+
+  metas:
+    q_meta_mAh_g: 160         # meta operativa
+    fraccion_maximo: 0.95     # "llegar al 95 % del máximo del LFP virtual"
+    # Métrica con la que se eligen xi/beta y se comparan estrategias:
+    #   n_95       -> ensayos hasta Q >= 0.95 * Q_max
+    #   n_95_rango -> ensayos hasta Q >= Q_min + 0.95 * (Q_max - Q_min)   (más exigente)
+    #   n_meta     -> ensayos hasta Q >= q_meta_mAh_g
+    # Desempate: mayor Q verdadera del punto recomendado al final.
+    criterio: n_95_rango
+
+  oraculo:
+    modo: muestra             # "muestra" (un LFP virtual por semilla) o "media"
+    n_anclas: 4096            # puntos donde se sortea la función (luego se interpola)
+    sigmas_mAh_g: [0, 2, 5]   # escenarios de ruido experimental (evaluación)
+    sigma_seleccion_mAh_g: 2  # ruido usado en la etapa de selección de xi/beta
+
+  # GP del BO (distinto del GP-lab para evitar el "inverse crime"). Hiperparámetros
+  # reajustados por máxima verosimilitud (con priors) al final de cada lote, como Ortner.
+  kernels: ["Matérn 5/2 iso", "Matérn 5/2 ARD"]
+
+  # xi en mAh/g (se suma a la mejor Q observada); beta sin unidades (UCB = mu + sqrt(beta)*sigma)
+  adquisiciones:
+    EI_KB:  {parametro: xi,   valores: [0, 1, 2, 5]}    # EI analítica + Kriging believer
+    qLogEI: {parametro: xi,   valores: [0, 1, 2, 5]}    # Monte Carlo, lote conjunto
+    qUCB:   {parametro: beta, valores: [0.5, 1, 2, 5]}  # Monte Carlo, lote conjunto
+
+  optimizacion:
+    num_restarts: 10
+    raw_samples: 512
+    mc_muestras: 256
+    tam_pool_reemplazo: 2048  # candidatos para reemplazar propuestas duplicadas tras redondear
+
+  # Tres grupos de semillas que NO se cruzan:
+  #  - entrenamiento: azar del ajuste del GP-BO, del diseño Sobol y del muestreo Monte Carlo
+  #                   (semilla usada = base + semilla del escenario).
+  #  - seleccion:     LFP virtuales para elegir xi y beta.
+  #  - evaluacion:    LFP virtuales nuevos para comparar las adquisiciones ya afinadas.
+  semillas:
+    entrenamiento_base: 500000
+    seleccion: {inicio: 0, n: 30}
+    evaluacion: {inicio: 1000, n: 30}
+
+  # Recomendación final (qué condición se declara "la mejor" al terminar):
+  #   se registran siempre las dos reglas; esta línea indica cuál se usa como principal.
+  #   mejor_medido -> el ensayo con mayor Q medida (sensible al ruido: "maldición del ganador")
+  #   media_gp     -> el ensayo con mayor media del GP-BO ajustado con los 24 datos
+  recomendacion: media_gp
+  kernel_recomendacion_sobol: "Matérn 5/2 ARD"   # GP usado para recomendar en la línea base Sobol
+
+  # Estrategia elegida para el laboratorio real (evaluación 22-nov-2026, dominio Li:Fe 2.4-3 y
+  # [Li] >= 0.4): menor regret promedio y la más estable entre niveles de ruido. Equivalente a
+  # la alternativa (p > 0.6); el desempeño es poco sensible a beta y xi en el rango probado.
+  estrategia_final: {adquisicion: qUCB, kernel: "Matérn 5/2 ARD", valor: 2.0}
+  estrategia_alternativa: {adquisicion: EI_KB, kernel: "Matérn 5/2 ARD", valor: 5.0}
+
+  salida: resultados/bo
+
+# ----------------------------------------------------------------------------------------
+# Laboratorio REAL (ejecutar_lab_real.py): campaña experimental con la estrategia final
+# ----------------------------------------------------------------------------------------
+laboratorio_real:
+  carpeta: campana            # aquí se guarda todo el registro de la campaña
+  # Modo demostración (--demo): carpeta aparte; nunca toca la campaña real.
+  carpeta_demo: campana_demo
+  demo:
+    # Cómo responde el GP-lab a los ensayos de la demo:
+    #   muestra -> un "LFP virtual" fijo (función sorteada del GP-lab, semilla_gplab): tiene
+    #              estructura, así el BO tiene algo que encontrar
+    #   media   -> la mejor estimación del GP-lab (casi plana: ~147-154 mAh/g)
+    modo_gplab: muestra
+    semilla_gplab: 1001
+    sigma_celdas_mAh_g: 3     # dispersión simulada entre las 3 celdas de un ensayo
+  # Semilla de la campaña: diseño Sobol inicial, ajuste del GP-BO (semilla + 1000·lote) y
+  # Monte Carlo de qUCB. Fija = la campaña se puede reproducir desde el registro.
+  semilla: 2027
+  nivel_ic: 0.95              # intervalos que se muestran para el GP-BO y el GP-lab
+  celdas_por_ensayo: 3        # Q del ensayo = promedio de las celdas (o mediana con --mediana)
+
+  # Preparación de la solución. Convención: [Li] = mol de Li / volumen_mL y los 60 mL son los
+  # SOLVENTES (agua + EG medidos por separado: agua = fracción · 60 mL). Los reactivos se
+  # disuelven en ellos; el volumen del H3PO4 y el agua de hidratación se informan aparte.
+  volumen_mL: 60
+  rendimiento: 0.86           # para estimar la masa de LFP obtenida
+  masa_minima_LFP_g: 1.0      # aviso si la masa estimada queda por debajo (3 celdas)
+  reactivos:
+    # M en g/mol; pureza = fracción en masa del sólido (ajusta según la etiqueta del frasco)
+    LiOH_H2O:    {formula: "LiOH·H2O",    M: 41.96,  pureza: 1.0, aguas: 1}
+    FeSO4_7H2O:  {formula: "FeSO4·7H2O",  M: 278.01, pureza: 1.0, aguas: 7}
+    H3PO4:       {formula: "H3PO4",       M: 97.994, fraccion_masica: 0.85, densidad_g_mL: 1.685}
+    ascorbico:   {formula: "C6H8O6",      M: 176.12, pureza: 1.0}
+    EG:          {formula: "HOCH2CH2OH",  densidad_g_mL: 1.113}
+  # Ácido ascórbico en mol por mol de Fe. null = no se calcula (complétalo con tu protocolo).
+  ascorbico_por_Fe: 0.13
+  

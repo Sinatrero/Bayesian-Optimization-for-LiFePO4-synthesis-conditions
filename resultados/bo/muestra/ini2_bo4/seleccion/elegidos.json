@@ -1,0 +1,44 @@
+[
+  {
+    "adquisicion": "EI_KB",
+    "kernel": "Matérn 5/2 iso",
+    "valor": 5.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 10.766666666666667
+  },
+  {
+    "adquisicion": "EI_KB",
+    "kernel": "Matérn 5/2 ARD",
+    "valor": 5.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 10.633333333333333
+  },
+  {
+    "adquisicion": "qLogEI",
+    "kernel": "Matérn 5/2 iso",
+    "valor": 0.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 11.166666666666666
+  },
+  {
+    "adquisicion": "qLogEI",
+    "kernel": "Matérn 5/2 ARD",
+    "valor": 2.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 11.166666666666666
+  },
+  {
+    "adquisicion": "qUCB",
+    "kernel": "Matérn 5/2 iso",
+    "valor": 1.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 10.366666666666667
+  },
+  {
+    "adquisicion": "qUCB",
+    "kernel": "Matérn 5/2 ARD",
+    "valor": 2.0,
+    "criterio": "n_95_rango_media",
+    "valor_criterio": 11.0
+  }
+]

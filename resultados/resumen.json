@@ -1,0 +1,39 @@
+{
+  "n_filas": 41,
+  "n_articulos": 11,
+  "kernel_elegido": "Matérn 3/2 iso",
+  "kernel_ajustado": "0.832**2 * Matern(length_scale=0.235, nu=1.5) + WhiteKernel(noise_level=0.464)",
+  "escalas_longitud": {
+    "t_h": 0.2349290575713884,
+    "agua": 0.2349290575713884,
+    "Li_Fe": 0.2349290575713884,
+    "P_Fe": 0.2349290575713884,
+    "Li_M": 0.2349290575713884
+  },
+  "ruido_de_mAh_g": 11.588641485951136,
+  "log_verosimilitud": -55.976862582315405,
+  "rmse_linea_base_agrupada": 17.147465780747627,
+  "anidada": {
+    "RMSE": 16.97874467276692,
+    "RMSE_de": 0.4148758298528372,
+    "R2": 0.004521690945123813,
+    "R2_de": 0.04859255554387898,
+    "NLPD": 4.260746948655637,
+    "NLPD_de": 0.07893416693903234,
+    "cobertura95": 0.902439024390244,
+    "cobertura95_de": 0.04453028922806229,
+    "fallas": 0.10975609756097562,
+    "fallas_de": 0.012854787236456824
+  },
+  "anidada_frecuencia_kernels": {
+    "Matérn 3/2 iso": 22,
+    "RBF iso": 9,
+    "Matérn 1/2 ARD": 7,
+    "Matérn 5/2 iso": 6,
+    "RQ iso": 5,
+    "Matérn 3/2 ARD": 1
+  },
+  "tiempo_s": 1513,
+  "kernel_regla_automatica": "Matérn 3/2 iso",
+  "criterio_eleccion": "Tasa de aprendizaje (Ortner 2023), con ruido; empate entre iso -> estándar en BO"
+}
