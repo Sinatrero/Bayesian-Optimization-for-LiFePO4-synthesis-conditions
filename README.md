@@ -39,7 +39,7 @@ Synthesis route: solvothermal in ethylene glycol / water at 180 °C (LiOH·H₂O
 
 Both BO strategies beat the Sobol baseline (paired Wilcoxon test, Holm-corrected p < 0.05); they do not differ from each other.
 
-![Convergence](resultados/bo/muestra/ini2_bo4/figuras/bo_2_convergencia.png)
+![Convergence](lfp_bo_v1\resultados\bo\muestra\ini2_bo4\figuras\bo_2_convergencia.png)
 
 ## Repository structure
 
